@@ -5,15 +5,18 @@ import json
 import logging
 import os
 from typing import Any
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+
+from app.api.deps import get_current_active_admin, get_current_user
+from app.db.models import User
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-# Default Credentials provided by user
-ARCGIS_USERNAME = os.getenv("ARCGIS_USERNAME", "ekoregion_indonesia")
-ARCGIS_PASSWORD = os.getenv("ARCGIS_PASSWORD", "9ol*IK7uj^YH")
+# Credentials must be provided via environment variables (no hardcoded fallback)
+ARCGIS_USERNAME = os.getenv("ARCGIS_USERNAME", "")
+ARCGIS_PASSWORD = os.getenv("ARCGIS_PASSWORD", "")
 
 _cached_token_data = {
     "token": None,
@@ -50,10 +53,13 @@ def generate_arcgis_token(username: str, password: str, expiration_minutes: int 
         raise HTTPException(status_code=502, detail=f"Gagal menghubungi server otentikasi ArcGIS: {str(e)}")
 
 @router.get("/token")
-def get_arcgis_token() -> Any:
+def get_arcgis_token(current_user: User = Depends(get_current_user)) -> Any:
     """
     Returns valid ArcGIS token with automatic caching and refresh.
     """
+    if not ARCGIS_USERNAME or not ARCGIS_PASSWORD:
+        raise HTTPException(status_code=503, detail="Kredensial ArcGIS belum dikonfigurasi di server")
+
     now_ms = int(time.time() * 1000)
     # If cached token is valid for at least 1 more hour (3600000 ms)
     if _cached_token_data["token"] and _cached_token_data["expires"] - now_ms > 3600000:
@@ -76,7 +82,10 @@ def get_arcgis_token() -> Any:
     }
 
 @router.post("/credentials")
-def update_arcgis_credentials(creds: CredentialsRequest) -> Any:
+def update_arcgis_credentials(
+    creds: CredentialsRequest,
+    admin: User = Depends(get_current_active_admin)
+) -> Any:
     global ARCGIS_USERNAME, ARCGIS_PASSWORD
     res = generate_arcgis_token(creds.username, creds.password)
     ARCGIS_USERNAME = creds.username

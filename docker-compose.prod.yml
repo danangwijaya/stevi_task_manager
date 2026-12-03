@@ -38,6 +38,10 @@ services:
       GEE_SERVICE_ACCOUNT: ${GEE_SERVICE_ACCOUNT:-}
       GEE_PRIVATE_KEY_PATH: ${GEE_PRIVATE_KEY_PATH:-}
       GEE_PROJECT_ID: ${GEE_PROJECT_ID:-}
+      ARCGIS_USERNAME: ${ARCGIS_USERNAME:-}
+      ARCGIS_PASSWORD: ${ARCGIS_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://geostevia.id,https://www.geostevia.id}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
     depends_on:
       postgis:
         condition: service_healthy

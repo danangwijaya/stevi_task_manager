@@ -4,24 +4,41 @@ from app.core.config import settings
 from app.api import auth, tasks, annotations, gee, export_dataset, arcgis, raster, reports, grid_transfer, grid_changes
 from app.db.seed import seed_database
 import logging
+import os
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+_enable_docs = os.getenv("ENABLE_API_DOCS", "false").lower() == "true"
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="A geospatial analytical platform for ecosystem services assessment, visualization, and spatial decision support.",
     version="1.0.0",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json"
+    openapi_url=f"{settings.API_V1_STR}/openapi.json" if _enable_docs else None,
+    docs_url="/docs" if _enable_docs else None,
+    redoc_url="/redoc" if _enable_docs else None,
 )
 
-# Set all CORS enabled origins
+# Restrict CORS origins (override via CORS_ORIGINS comma-separated env var if needed)
+_cors_env = os.getenv("CORS_ORIGINS", "")
+_allowed_origins = (
+    [o.strip() for o in _cors_env.split(",") if o.strip()]
+    if _cors_env
+    else [
+        "https://geostevia.id",
+        "https://www.geostevia.id",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 @app.on_event("startup")

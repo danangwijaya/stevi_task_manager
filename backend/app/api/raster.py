@@ -618,7 +618,7 @@ async def upload_raster_zip(
                 pass
 
 @router.post("/clear-tile-cache")
-def clear_tile_cache():
+def clear_tile_cache(current_user: User = Depends(get_current_active_admin)):
     """Wipes the disk tile cache to free disk space or refresh tiles."""
     cache_root = os.path.join(settings.RASTER_BASE_DIR, "cache", "tiles")
     if os.path.exists(cache_root):

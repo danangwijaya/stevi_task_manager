@@ -97,7 +97,8 @@ def trigger_export(
 @router.get("/download/{job_id}")
 def download_dataset_zip(
     job_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ) -> Any:
     job = db.query(ExportJob).filter(ExportJob.id == job_id).first()
     if not job or not job.zip_file_path or not os.path.exists(job.zip_file_path):
@@ -114,7 +115,8 @@ def get_vector_export_summary(
     year: Optional[int] = None,
     only_approved: bool = False,
     study_area_id: Optional[int] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ) -> Any:
     """
     Returns summary metrics of digitized vector training samples with Land Cover attributes.
@@ -174,7 +176,8 @@ def export_vector_geojson(
     year: Optional[int] = None,
     only_approved: bool = False,
     study_area_id: Optional[int] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ) -> Any:
     """
     Downloads GeoJSON file containing on-screen digitized training samples with Penutupan Lahan attributes.
@@ -273,7 +276,8 @@ def export_vector_shapefile(
     year: Optional[int] = None,
     only_approved: bool = False,
     study_area_id: Optional[int] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ) -> Any:
     """
     Downloads ESRI Shapefile (.zip) bundle containing on-screen digitized training samples with Penutupan Lahan attributes.

@@ -166,35 +166,11 @@ def oauth_login(
     oauth_data: OAuthRequest,
     db: Session = Depends(get_db)
 ) -> Any:
-    """OAuth login/signup via Google or GitHub"""
-    provider_prefix = "google" if oauth_data.provider.lower() == "google" else "github"
-    email = oauth_data.email or f"{provider_prefix}_user@geoai.id"
-    username = oauth_data.username or f"{provider_prefix}_{email.split('@')[0]}"
-    full_name = oauth_data.full_name or f"{provider_prefix.title()} User"
-
-    user = db.query(User).filter((User.email == email) | (User.username == username)).first()
-    if not user:
-        user = User(
-            username=username,
-            full_name=full_name,
-            email=email,
-            hashed_password=get_password_hash(f"oauth_{provider_prefix}_2026"),
-            role="annotator",
-            is_active=True
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-
-    access_token = create_access_token(user.username)
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-        "user_id": user.id,
-        "username": user.username,
-        "full_name": user.full_name,
-        "role": (user.role or "annotator").lower()
-    }
+    """OAuth login/signup is disabled until provider token verification is configured."""
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Login OAuth dinonaktifkan karena verifikasi token penyedia belum dikonfigurasi. Gunakan login username/password."
+    )
 
 @router.get("/me", response_model=UserResponse)
 def read_user_me(
