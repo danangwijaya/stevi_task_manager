@@ -6,6 +6,7 @@ import shutil
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query
 from fastapi.responses import FileResponse, Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from shapely.geometry import shape, Polygon, MultiPolygon
 import geopandas as gpd
@@ -120,38 +121,57 @@ def get_vector_export_summary(
 ) -> Any:
     """
     Returns summary metrics of digitized vector training samples with Land Cover attributes.
+    Uses SQL aggregation so 200k+ polygons do not get loaded into Python memory.
     """
-    query = db.query(Annotation).join(TaskGrid)
+    filters = []
     if year:
-        query = query.filter(TaskGrid.year == year)
+        filters.append(TaskGrid.year == year)
     if only_approved:
-        query = query.filter(TaskGrid.status == "APPROVED")
+        filters.append(TaskGrid.status == "APPROVED")
     if study_area_id:
-        query = query.filter(TaskGrid.study_area_id == study_area_id)
+        filters.append(TaskGrid.study_area_id == study_area_id)
 
-    annotations = query.all()
+    agg_rows = (
+        db.query(
+            Annotation.class_id,
+            func.max(Annotation.class_name).label("class_name"),
+            func.count(Annotation.id).label("cnt"),
+            func.coalesce(func.sum(Annotation.area_sqm), 0.0).label("area_sqm"),
+        )
+        .join(TaskGrid, Annotation.task_grid_id == TaskGrid.id)
+        .filter(*filters)
+        .group_by(Annotation.class_id)
+        .all()
+    )
+
+    total_grids = (
+        db.query(func.count(func.distinct(Annotation.task_grid_id)))
+        .join(TaskGrid, Annotation.task_grid_id == TaskGrid.id)
+        .filter(*filters)
+        .scalar()
+        or 0
+    )
+
     classes_meta = {c["id"]: c for c in settings.LAND_COVER_CLASSES}
-    
-    total_samples = len(annotations)
-    total_area_sqm = sum(a.area_sqm or 0 for a in annotations)
+    total_samples = 0
+    total_area_sqm = 0.0
+    class_counts = []
+    for row in agg_rows:
+        cid = row.class_id
+        cnt = int(row.cnt or 0)
+        area_sqm = float(row.area_sqm or 0.0)
+        total_samples += cnt
+        total_area_sqm += area_sqm
+        cm = classes_meta.get(cid, {})
+        class_counts.append({
+            "class_id": cid,
+            "class_name": row.class_name or cm.get("name", f"Kelas {cid}"),
+            "color": cm.get("color", "#9CA3AF"),
+            "count": cnt,
+            "total_area_ha": round(area_sqm / 10000.0, 2),
+        })
+
     total_area_ha = round(total_area_sqm / 10000.0, 2)
-    
-    unique_grids = set(a.task_grid_id for a in annotations if a.task_grid_id)
-    
-    class_counts = {}
-    for a in annotations:
-        cid = a.class_id
-        if cid not in class_counts:
-            cm = classes_meta.get(cid, {})
-            class_counts[cid] = {
-                "class_id": cid,
-                "class_name": a.class_name or cm.get("name", f"Kelas {cid}"),
-                "color": cm.get("color", "#9CA3AF"),
-                "count": 0,
-                "total_area_ha": 0.0
-            }
-        class_counts[cid]["count"] += 1
-        class_counts[cid]["total_area_ha"] += round((a.area_sqm or 0) / 10000.0, 2)
 
     # Distinct years in db
     years_q = db.query(TaskGrid.year).distinct().all()
@@ -165,8 +185,8 @@ def get_vector_export_summary(
     return {
         "total_samples": total_samples,
         "total_area_ha": total_area_ha,
-        "total_grids": len(unique_grids),
-        "classes": sorted(list(class_counts.values()), key=lambda x: x["count"], reverse=True),
+        "total_grids": total_grids,
+        "classes": sorted(class_counts, key=lambda x: x["count"], reverse=True),
         "available_years": available_years,
         "study_areas": study_areas
     }

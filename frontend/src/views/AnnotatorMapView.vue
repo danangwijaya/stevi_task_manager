@@ -5184,6 +5184,7 @@ const initMap = () => {
     zoom: 13,
     maxZoom: effectiveMaxZoom,
     minZoom: 9,
+    preferCanvas: true,
     zoomControl: false,
     attributionControl: false
   })
@@ -7453,6 +7454,7 @@ const initSurgeryMap = () => {
     zoom: taskZoom,
     maxZoom: 24,
     minZoom: 2,
+    preferCanvas: true,
     zoomControl: true,
     attributionControl: false
   })

@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, aliased, joinedload
 from shapely.geometry import shape, mapping, Polygon, MultiPolygon, box
 from shapely.ops import unary_union
 from shapely.validation import make_valid, explain_validity
@@ -264,48 +264,89 @@ def get_all_annotations_features(
     study_area_id: Optional[int] = None,
     year: Optional[int] = None,
     task_status: Optional[str] = None,
+    bbox: Optional[str] = None,
+    limit: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Returns a unified GeoJSON FeatureCollection containing all polygons across all digitized grids.
+    Returns a unified GeoJSON FeatureCollection containing polygons across digitized grids.
+    Uses a single SQL projection (no N+1 lazy loads) and supports optional bbox/limit filtering.
     """
-    query = db.query(Annotation).join(TaskGrid)
+    AuthorUser = aliased(User)
+    AssigneeUser = aliased(User)
+
+    query = (
+        db.query(
+            Annotation.id,
+            Annotation.task_grid_id,
+            Annotation.class_id,
+            Annotation.class_name,
+            Annotation.user_id,
+            Annotation.area_sqm,
+            Annotation.created_at,
+            Annotation.geom_geojson,
+            TaskGrid.grid_code,
+            TaskGrid.year,
+            TaskGrid.status.label("task_status"),
+            TaskGrid.min_lat,
+            TaskGrid.min_lon,
+            TaskGrid.max_lat,
+            TaskGrid.max_lon,
+            AuthorUser.full_name.label("author_name"),
+            AssigneeUser.full_name.label("assignee_name"),
+        )
+        .join(TaskGrid, Annotation.task_grid_id == TaskGrid.id)
+        .outerjoin(AuthorUser, Annotation.user_id == AuthorUser.id)
+        .outerjoin(AssigneeUser, TaskGrid.assigned_user_id == AssigneeUser.id)
+    )
     if study_area_id:
         query = query.filter(TaskGrid.study_area_id == study_area_id)
     if year:
         query = query.filter(TaskGrid.year == year)
     if task_status:
         query = query.filter(TaskGrid.status == task_status)
-        
-    annotations = query.all()
-    classes_meta = {c["id"]: c for c in settings.LAND_COVER_CLASSES}
-    
-    features = []
-    for ann in annotations:
+    if bbox:
         try:
-            geom = json.loads(ann.geom_geojson)
-            tg = ann.task_grid
-            c_meta = classes_meta.get(ann.class_id, {})
+            min_lon, min_lat, max_lon, max_lat = [float(x.strip()) for x in bbox.split(",")]
+            query = query.filter(
+                TaskGrid.min_lon <= max_lon,
+                TaskGrid.max_lon >= min_lon,
+                TaskGrid.min_lat <= max_lat,
+                TaskGrid.max_lat >= min_lat,
+            )
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid bbox format; expected min_lon,min_lat,max_lon,max_lat")
+    if limit is not None and limit > 0:
+        query = query.limit(limit)
+
+    rows = query.all()
+    classes_meta = {c["id"]: c for c in settings.LAND_COVER_CLASSES}
+
+    features = []
+    for r in rows:
+        try:
+            geom = json.loads(r.geom_geojson)
+            c_meta = classes_meta.get(r.class_id, {})
             features.append({
                 "type": "Feature",
-                "id": ann.id,
+                "id": r.id,
                 "geometry": geom,
                 "properties": {
-                    "id": ann.id,
-                    "task_grid_id": ann.task_grid_id,
-                    "grid_code": tg.grid_code if tg else "",
-                    "year": tg.year if tg else 2025,
-                    "task_status": tg.status if tg else "UNKNOWN",
-                    "class_id": ann.class_id,
-                    "class_name": ann.class_name,
+                    "id": r.id,
+                    "task_grid_id": r.task_grid_id,
+                    "grid_code": r.grid_code or "",
+                    "year": r.year if r.year is not None else 2025,
+                    "task_status": r.task_status or "UNKNOWN",
+                    "class_id": r.class_id,
+                    "class_name": r.class_name,
                     "color_hex": c_meta.get("color", "#9CA3AF"),
-                    "author_id": ann.user_id,
-                    "author_name": ann.author.full_name if ann.author else (tg.assignee.full_name if tg and tg.assignee else "Unknown"),
-                    "area_sqm": ann.area_sqm,
-                    "area_ha": round((ann.area_sqm or 0) / 10000.0, 2),
-                    "created_at": ann.created_at.isoformat() if ann.created_at else None,
-                    "bounds": [[tg.min_lat, tg.min_lon], [tg.max_lat, tg.max_lon]] if tg else None
+                    "author_id": r.user_id,
+                    "author_name": r.author_name or r.assignee_name or "Unknown",
+                    "area_sqm": r.area_sqm,
+                    "area_ha": round((r.area_sqm or 0) / 10000.0, 2),
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                    "bounds": [[r.min_lat, r.min_lon], [r.max_lat, r.max_lon]] if r.min_lat is not None else None
                 }
             })
         except Exception:

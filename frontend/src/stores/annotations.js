@@ -14,16 +14,13 @@ const saveCtx = (features) => buildContext({
   no_id: features.filter((f) => numericId(f) === null).length,
 })
 
-// Delta save is on for admins and the pilot mappers below by default, and opt-in/out per browser with localStorage
-// 'geostevia_delta_save' = '1' / '0'. Widening the rollout later means changing this one function.
-const DELTA_PILOT_USER_IDS = [23, 28]   // Nurul Halimah, Tita Amalia Sudarma
+// Delta save is enabled for all users by default; a browser can still opt out with localStorage
+// 'geostevia_delta_save' = '0'.
 const deltaSaveEnabled = () => {
   let flag = null
   try { flag = localStorage.getItem('geostevia_delta_save') } catch (_) {}
-  if (flag === '1') return true
   if (flag === '0') return false
-  const auth = useAuthStore()
-  return auth.isAdmin || DELTA_PILOT_USER_IDS.includes(auth.user?.id)
+  return true
 }
 
 export const useAnnotationsStore = defineStore('annotations', {
