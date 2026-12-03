@@ -129,37 +129,11 @@ def signup(
     signup_data: SignUpRequest,
     db: Session = Depends(get_db)
 ) -> Any:
-    """Register new student / annotator account"""
-    existing_user = db.query(User).filter(
-        (User.username == signup_data.username) | (User.email == signup_data.email)
-    ).first()
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="Username atau email sudah terdaftar"
-        )
-    
-    new_user = User(
-        username=signup_data.username.strip(),
-        full_name=signup_data.full_name.strip(),
-        email=signup_data.email.strip(),
-        hashed_password=get_password_hash(signup_data.password),
-        role="annotator",
-        is_active=True
+    """Public self-registration is disabled; accounts are provisioned by Admin."""
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Pendaftaran publik dinonaktifkan. Hubungi Admin untuk pembuatan akun."
     )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-
-    access_token = create_access_token(new_user.username)
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-        "user_id": new_user.id,
-        "username": new_user.username,
-        "full_name": new_user.full_name,
-        "role": "annotator"
-    }
 
 @router.post("/oauth", response_model=Token)
 def oauth_login(

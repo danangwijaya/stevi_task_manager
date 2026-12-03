@@ -29,6 +29,16 @@ def test_oauth_bypass_is_disabled():
     assert "access_token" not in res.json()
 
 
+def test_public_signup_is_disabled():
+    client = TestClient(_build_test_app())
+    res = client.post(
+        "/api/v1/auth/signup",
+        json={"username": "baru", "full_name": "Baru", "email": "baru@x.id", "password": "secret"},
+    )
+    assert res.status_code == 403
+    assert "access_token" not in res.json()
+
+
 def test_arcgis_endpoints_require_auth():
     client = TestClient(_build_test_app())
     assert client.get("/api/v1/arcgis/token").status_code == 401
