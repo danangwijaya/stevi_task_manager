@@ -87,6 +87,26 @@ def backup_problem(latest, now, max_hours=30):
     return None
 
 
+def cert_days_left(host="geostevia.id", connect="127.0.0.1:443", now=None):
+    pem = subprocess.run(["openssl", "s_client", "-servername", host, "-connect", connect],
+                         input="", capture_output=True, text=True, timeout=15).stdout
+    end = subprocess.run(["openssl", "x509", "-noout", "-enddate"],
+                         input=pem, capture_output=True, text=True, timeout=10, check=True).stdout.strip()
+    raw = re.sub(r"\s+", " ", end.split("=", 1)[1].strip())
+    exp = datetime.strptime(raw, "%b %d %H:%M:%S %Y GMT")
+    ref = now or datetime.now(timezone.utc).replace(tzinfo=None)
+    return (exp - ref).total_seconds() / 86400
+
+
+def ssl_problem(days_left, min_days=20):
+    """None when the live TLS certificate has plenty of life left, otherwise a warning sentence."""
+    if days_left is None:
+        return "Sertifikat SSL geostevia.id tidak terbaca"
+    if days_left < min_days:
+        return f"Sertifikat SSL geostevia.id tinggal {days_left:.1f} hari (batas aman {min_days} hari)"
+    return None
+
+
 def backend_errors(hours):
     out = subprocess.run(["docker", "logs", "--since", f"{hours}h", "geoai_backend"],
                          capture_output=True, text=True, timeout=120)
@@ -152,6 +172,14 @@ def build_report(hours):
     backup_issue = backup_problem(latest_backup, datetime.now(timezone.utc).replace(tzinfo=None))
     if backup_issue:
         problems.append(backup_issue)
+
+    try:
+        ssl_days = cert_days_left()
+    except Exception:
+        ssl_days = None
+    ssl_issue = ssl_problem(ssl_days)
+    if ssl_issue:
+        problems.append(ssl_issue)
 
     errors = backend_errors(hours)
     if errors:

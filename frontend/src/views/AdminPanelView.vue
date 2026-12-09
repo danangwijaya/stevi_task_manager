@@ -154,6 +154,26 @@
           </button>
         </div>
 
+        <!-- GROUP 3B: MANAJEMEN DATA SPASIAL (SDI & OGC) -->
+        <div class="space-y-1">
+          <div class="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+            Data Spasial (SDI)
+          </div>
+          <button
+            @click="activeTab = 'sdi_datasets'"
+            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer"
+            :class="activeTab === 'sdi_datasets'
+              ? 'bg-[#0B63CE] text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'"
+          >
+            <div class="flex items-center gap-2.5">
+              <Layers :size="16" :class="activeTab === 'sdi_datasets' ? 'text-white' : 'text-blue-600'" />
+              <span>Katalog &amp; OGC Hub</span>
+            </div>
+            <span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold" :class="activeTab === 'sdi_datasets' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'">SDI</span>
+          </button>
+        </div>
+
         <!-- GROUP 4: MODUL PEMETAAN TERPADU (SHORTCUTS) -->
         <div class="space-y-1">
           <div class="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -914,6 +934,13 @@
         <!-- ────────────────────────────────────────────────── -->
         <div v-if="activeTab === 'rekap_monitoring'" class="space-y-4">
           <ProgressReportTable />
+        </div>
+
+        <!-- ────────────────────────────────────────────────── -->
+        <!-- VIEW 5B: MANAJEMEN DATA SPASIAL (SDI & OGC HUB)    -->
+        <!-- ────────────────────────────────────────────────── -->
+        <div v-if="activeTab === 'sdi_datasets'" class="space-y-4">
+          <AdminSDIPanel />
         </div>
 
         <!-- ────────────────────────────────────────────────── -->
@@ -1731,6 +1758,7 @@ import { useTasksStore } from '../stores/tasks'
 import { useRoute } from 'vue-router'
 import api from '../services/api'
 import ProgressReportTable from '../components/ProgressReportTable.vue'
+import AdminSDIPanel from '../components/AdminSDIPanel.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()

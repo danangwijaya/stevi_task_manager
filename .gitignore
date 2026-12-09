@@ -5,6 +5,9 @@
 # 1. Large Raster Datasets (Total ~7.8GB)
 # MUST NOT be committed to Git. Transfer directly to VPS via rsync/scp.
 backend/data/raster/
+backend/data/analysis_sources/
+backend/data/analysis_results/
+backend/data/sdi_datasets/
 data/raster/
 backend/data/vector/kalimantan_tiles/
 *.tif
@@ -14,6 +17,12 @@ backend/data/vector/kalimantan_tiles/
 # 2. Python Virtual Environments & Caches
 venv/
 backend/venv/
+ml_unetpp/.venv/
+ml_unetpp/data/
+ml_unetpp/checkpoints/
+ml_unetpp/outputs/
+*.onnx
+*.pt
 __pycache__/
 */__pycache__/
 *.py[cod]

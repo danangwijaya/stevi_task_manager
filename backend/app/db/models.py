@@ -199,3 +199,90 @@ class AuditLog(Base):
     user = relationship("User", foreign_keys=[user_id])
     task_grid = relationship("TaskGrid", foreign_keys=[task_grid_id])
 
+
+class SpatialDataset(Base):
+    __tablename__ = "sdi_datasets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(200), nullable=False)
+    slug = Column(String(120), unique=True, nullable=False, index=True)
+    description = Column(Text, nullable=True)
+    data_type = Column(String(20), nullable=False, index=True)  # 'vector' | 'raster'
+    source_format = Column(String(20), nullable=False)  # 'shp' | 'gdb' | 'gpkg' | 'geojson' | 'geotiff'
+    geometry_type = Column(String(50), nullable=True)  # 'Polygon', 'MultiPolygon', 'LineString', 'Point', etc.
+    srid = Column(Integer, default=4326, nullable=False)
+    feature_count = Column(Integer, default=0, nullable=False)
+    bbox_json = Column(Text, nullable=True)  # JSON [minx, miny, maxx, maxy] in EPSG:4326
+    fields_schema_json = Column(Text, nullable=True)  # JSON [{"name": ..., "type": ...}]
+    raster_meta_json = Column(Text, nullable=True)  # JSON {width, height, bands, dtype, nodata, band_stats}
+    file_path = Column(String(500), nullable=True)
+    symbology_json = Column(Text, nullable=True)
+    publish_wms = Column(Boolean, default=False, nullable=False)
+    publish_tms = Column(Boolean, default=False, nullable=False)
+    publish_wfs = Column(Boolean, default=False, nullable=False)
+    is_public = Column(Boolean, default=True, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    features = relationship("SpatialFeature", back_populates="dataset", cascade="all, delete-orphan")
+    owner = relationship("User", foreign_keys=[created_by])
+
+
+class SpatialFeature(Base):
+    __tablename__ = "sdi_features"
+
+    id = Column(Integer, primary_key=True, index=True)
+    dataset_id = Column(Integer, ForeignKey("sdi_datasets.id", ondelete="CASCADE"), nullable=False, index=True)
+    fid = Column(Integer, nullable=False, index=True)
+    properties_json = Column(Text, nullable=False, default="{}")
+    geometry_geojson = Column(Text, nullable=False)
+    minx = Column(Float, nullable=False, index=True)
+    miny = Column(Float, nullable=False, index=True)
+    maxx = Column(Float, nullable=False, index=True)
+    maxy = Column(Float, nullable=False, index=True)
+
+    dataset = relationship("SpatialDataset", back_populates="features")
+
+    __table_args__ = (
+        Index("idx_sdi_feat_bbox", "dataset_id", "minx", "miny", "maxx", "maxy"),
+    )
+
+
+class AnalysisSourceConfig(Base):
+    __tablename__ = "analysis_source_configs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(64), unique=True, nullable=False, default="default")
+    config_json = Column(Text, nullable=False, default="{}")
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AnalysisJob(Base):
+    __tablename__ = "analysis_jobs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(255), nullable=False)
+    aoi_mode = Column(String(32), nullable=False, index=True)
+    aoi_label = Column(String(255), nullable=True)
+    aoi_geojson = Column(Text, nullable=False)
+    aggregation_level = Column(String(32), nullable=False, default="ue")
+    status = Column(String(32), nullable=False, default="completed")
+    error_message = Column(Text, nullable=True)
+    summary_json = Column(Text, nullable=False, default="{}")
+    result_geojson_path = Column(String(500), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class AnalysisThreadMessage(Base):
+    __tablename__ = "analysis_thread_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    job_id = Column(Integer, ForeignKey("analysis_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String(16), nullable=False)  # user | assistant
+    content = Column(Text, nullable=False)
+    map_action_json = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+

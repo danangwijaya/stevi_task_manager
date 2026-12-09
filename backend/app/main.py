@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api import auth, tasks, annotations, gee, export_dataset, arcgis, raster, reports, grid_transfer, grid_changes
+from app.api import auth, tasks, annotations, gee, export_dataset, arcgis, raster, reports, grid_transfer, grid_changes, sdi, ogc, analysis
 from app.db.seed import seed_database
 import logging
 import os
@@ -57,6 +57,9 @@ app.include_router(raster.router, prefix=f"{settings.API_V1_STR}/raster", tags=[
 app.include_router(gee.router, prefix=f"{settings.API_V1_STR}/gee", tags=["Google Earth Engine & Satellite Layers"])
 app.include_router(arcgis.router, prefix=f"{settings.API_V1_STR}/arcgis", tags=["ArcGIS Sentinel-2 L2A ImageServer"])
 app.include_router(export_dataset.router, prefix=f"{settings.API_V1_STR}/export", tags=["Dataset Export"])
+app.include_router(sdi.router, prefix=f"{settings.API_V1_STR}/sdi", tags=["Spatial Data Infrastructure (SDI)"])
+app.include_router(ogc.router, prefix=f"{settings.API_V1_STR}/ogc", tags=["OGC Services (WMS, TMS, WFS)"])
+app.include_router(analysis.router, prefix=f"{settings.API_V1_STR}/analysis", tags=["Spatial Environmental Analysis"])
 
 @app.get("/")
 def root():

@@ -106,6 +106,14 @@ laporan 07:05, 13:05, dan 19:05 WIB, dan polling perintah tiap menit (`--poll`, 
 - Pemulihan sungguhan: `docker exec -i geoai_postgis pg_restore -U geoai_user --no-owner -d <database_baru> < berkas.dump` ke database baru dulu, jangan langsung menimpa
   database produksi.
 
+## 5c. Perpanjangan SSL otomatis (Webroot tanpa downtime)
+
+`backend/scripts/renew_ssl.py` (di host VPS, `~/geostevia_monitor/renew_ssl.py`), dijalankan `cron` dua kali sehari (mis. `17 3,15 * * *` UTC):
+- Menjalankan container `certbot/certbot:latest` dengan `--webroot -w /var/www/certbot` untuk `geostevia.id` (dilayani `geoai_frontend` pada port 80 di `/.well-known/acme-challenge/`). Container aplikasi tidak pernah dimatikan.
+- Bila sertifikat di disk (`certbot/conf/live/geostevia.id/fullchain.pem`) lebih baru daripada sertifikat yang sedang disajikan Nginx di memori, skrip menguji `nginx -t` lalu menjalankan `nginx -s reload` tanpa memutus koneksi aktif, memverifikasi `/api/v1/health` HTTPS = `200`, dan mengirim notifikasi ke Telegram.
+- Pemantau harian `daily_monitor.py` juga memberi peringatan bila masa berlaku SSL tersisa kurang dari 20 hari.
+- Uji simulasi kapan saja tanpa mengubah sertifikat aktif: `python3 ~/geostevia_monitor/renew_ssl.py --dry`.
+
 ## 6. Deploy
 
 Hanya atas keputusan eksplisit; cek dulu siapa yang sedang menyimpan (`audit_logs`, 10 menit terakhir).

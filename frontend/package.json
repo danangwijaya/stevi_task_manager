@@ -17,6 +17,7 @@
     "esri-leaflet": "^3.0.19",
     "leaflet": "^1.9.4",
     "lucide-vue-next": "^0.363.0",
+    "maplibre-gl": "^6.21.0",
     "pinia": "^2.1.7",
     "polygon-clipping": "^0.15.7",
     "quasar": "^2.15.2",

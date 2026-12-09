@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     GEE_SERVICE_ACCOUNT: str = os.getenv("GEE_SERVICE_ACCOUNT", "")
     GEE_PRIVATE_KEY_PATH: str = os.getenv("GEE_PRIVATE_KEY_PATH", "")
     GEE_PROJECT_ID: str = os.getenv("GEE_PROJECT_ID", "")
+
+    # Gemini AI (for Grounded Spatial Thread)
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     
     # Dataset Export Directory
     EXPORT_DIR: str = os.path.join(os.getcwd(), "exports")

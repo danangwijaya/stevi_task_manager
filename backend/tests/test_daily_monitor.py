@@ -87,3 +87,10 @@ def test_backup_problem_names_a_missing_stale_or_unverified_backup_and_stays_qui
     assert "umur 40 jam" in monitor.backup_problem({"at_utc": "2026-10-22 20:00:00", "verified": True}, now)
     assert "tidak terverifikasi" in monitor.backup_problem({"at_utc": "2026-10-24 04:00:00", "verified": False}, now)
     assert "rusak" in monitor.backup_problem({"verified": True}, now)
+
+
+def test_ssl_problem_warns_when_certificate_is_missing_or_close_to_expiry():
+    assert monitor.ssl_problem(65.0) is None
+    assert monitor.ssl_problem(20.0) is None
+    assert "tinggal 12.5 hari" in monitor.ssl_problem(12.5)
+    assert "tidak terbaca" in monitor.ssl_problem(None)

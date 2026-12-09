@@ -34,9 +34,9 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('geoai_token')
       localStorage.removeItem('geoai_user')
-      const publicPaths = ['/', '/login']
+      const publicPaths = ['/', '/login', '/landscape', '/analisis']
       const currentPath = typeof window !== 'undefined' ? window.location.pathname : ''
-      const isPublic = publicPaths.includes(currentPath) || currentPath.startsWith('/project')
+      const isPublic = publicPaths.includes(currentPath) || currentPath.startsWith('/project') || currentPath.startsWith('/analisis')
       if (!isPublic && typeof window !== 'undefined') {
         window.location.href = '/login'
       }
@@ -230,5 +230,14 @@ export default {
   getMapperLeaderboard: (params = {}) => api.get('/tasks/analytics/leaderboard', { params }),
 
   // Tile Cache Management
-  clearTileCache: () => api.post('/raster/clear-tile-cache')
+  clearTileCache: () => api.post('/raster/clear-tile-cache'),
+
+  // Generic axios helpers & baseURL for SDI/OGC modules
+  defaults: api.defaults,
+  getBaseUrl,
+  get: (...args) => api.get(...args),
+  post: (...args) => api.post(...args),
+  put: (...args) => api.put(...args),
+  patch: (...args) => api.patch(...args),
+  delete: (...args) => api.delete(...args)
 }
