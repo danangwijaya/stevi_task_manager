@@ -2472,11 +2472,21 @@ const loadOverviewData = async (year = null) => {
   }
 }
 
-const loadMosaicFeatures = async (year = null) => {
+let mosaicMoveTimer = null
+
+const getCurrentMapBbox = () => {
+  if (!qcMap) return null
+  const b = qcMap.getBounds()
+  return `${b.getWest().toFixed(5)},${b.getSouth().toFixed(5)},${b.getEast().toFixed(5)},${b.getNorth().toFixed(5)}`
+}
+
+const loadMosaicFeatures = async (year = null, customBbox = null) => {
   try {
-    const params = {}
+    const params = { limit: 5000 }
     if (year) params.year = year
     if (selectedProjectId.value) params.study_area_id = selectedProjectId.value
+    const bbox = customBbox || getCurrentMapBbox()
+    if (bbox) params.bbox = bbox
     const feats = await annotationsStore.fetchAllAnnotationsFeatures(params)
     allMosaicFeatures.value = feats || []
   } catch (e) {
@@ -2484,19 +2494,35 @@ const loadMosaicFeatures = async (year = null) => {
   }
 }
 
+const onMosaicMoveEnd = () => {
+  if (viewScope.value !== 'mosaic') return
+  clearTimeout(mosaicMoveTimer)
+  mosaicMoveTimer = setTimeout(async () => {
+    loadingOverview.value = true
+    const yrParam = selectedYear.value !== 'ALL' ? Number(selectedYear.value) : null
+    await loadMosaicFeatures(yrParam)
+    loadingOverview.value = false
+    renderMosaicOnMap()
+  }, 350)
+}
+
 const switchViewScope = async (scope) => {
   viewScope.value = scope
   await nextTick()
 
   if (scope === 'mosaic') {
-    if (allMosaicFeatures.value.length === 0) {
-      loadingOverview.value = true
-      const yrParam = selectedYear.value !== 'ALL' ? Number(selectedYear.value) : null
-      await loadMosaicFeatures(yrParam)
-      loadingOverview.value = false
+    ensureMapInitialized()
+    if (qcMap) {
+      qcMap.off('moveend', onMosaicMoveEnd)
+      qcMap.on('moveend', onMosaicMoveEnd)
     }
+    loadingOverview.value = true
+    const yrParam = selectedYear.value !== 'ALL' ? Number(selectedYear.value) : null
+    await loadMosaicFeatures(yrParam)
+    loadingOverview.value = false
     renderMosaicOnMap()
   } else if (scope === 'single') {
+    if (qcMap) qcMap.off('moveend', onMosaicMoveEnd)
     if (selectedTask.value) {
       await selectTask(selectedTask.value)
     } else if (displayGridList.value.length > 0) {
@@ -3043,10 +3069,15 @@ const renderContextPolygons = (currentTaskId) => {
 }
 
 const toggleContextLayers = async () => {
-  if (showContextPolygons.value && allMosaicFeatures.value.length === 0) {
+  if (showContextPolygons.value && selectedTask.value) {
     loadingOverview.value = true
     const yrParam = selectedYear.value !== 'ALL' ? Number(selectedYear.value) : null
-    await loadMosaicFeatures(yrParam)
+    const t = selectedTask.value
+    const pad = 0.04
+    const ctxBbox = (t.min_lon != null && t.min_lat != null && t.max_lon != null && t.max_lat != null)
+      ? `${(t.min_lon - pad).toFixed(5)},${(t.min_lat - pad).toFixed(5)},${(t.max_lon + pad).toFixed(5)},${(t.max_lat + pad).toFixed(5)}`
+      : null
+    await loadMosaicFeatures(yrParam, ctxBbox)
     loadingOverview.value = false
   }
   if (selectedTask.value && viewScope.value === 'single') {
