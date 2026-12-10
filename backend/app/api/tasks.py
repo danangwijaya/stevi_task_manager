@@ -1048,6 +1048,25 @@ def update_task_status(
                 detail=f"Transisi status tidak valid: {old_status} → {new_status}. Transisi yang diperbolehkan: {allowed}"
             )
 
+    if new_status == "SUBMITTED":
+        total_polys = db.query(func.count(Annotation.id)).filter(Annotation.task_grid_id == task.id).scalar() or 0
+        if total_polys == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Tidak dapat submit: grid belum memiliki poligon anotasi."
+            )
+        class0_count = (
+            db.query(func.count(Annotation.id))
+            .filter(Annotation.task_grid_id == task.id, Annotation.class_id == 0)
+            .scalar()
+            or 0
+        )
+        if class0_count > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Tidak dapat submit: masih terdapat {class0_count} poligon kelas 0 (Belum Teridentifikasi). Klasifikasikan semua poligon terlebih dahulu."
+            )
+
     task.status = new_status
     task.updated_at = datetime.utcnow()
     if new_status == "UNASSIGNED":
