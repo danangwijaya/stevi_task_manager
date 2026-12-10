@@ -9,9 +9,6 @@ import AdminPanelView from '../views/AdminPanelView.vue'
 import ExportDatasetView from '../views/ExportDatasetView.vue'
 import ExploreProjectsView from '../views/ExploreProjectsView.vue'
 import LoginView from '../views/LoginView.vue'
-import LandscapeView from '../views/LandscapeView.vue'
-import GeoSteviaAnalyticsView from '../views/GeoSteviaAnalyticsView.vue'
-import AnalysisDashboardView from '../views/AnalysisDashboardView.vue'
 import { versionState } from '../services/versionCheck'
 
 const routes = [
@@ -80,22 +77,6 @@ const routes = [
     path: '/rekap',
     alias: ['/monitoring', '/rekap-monitoring'],
     redirect: '/admin?tab=rekap_monitoring'
-  },
-  {
-    path: '/landscape',
-    name: 'landscape',
-    component: LandscapeView
-  },
-  {
-    path: '/geostevia',
-    alias: ['/analytics-demo'],
-    name: 'geostevia-analytics',
-    component: GeoSteviaAnalyticsView
-  },
-  {
-    path: '/analisis/:jobId?',
-    name: 'analysis-dashboard',
-    component: AnalysisDashboardView
   },
   {
     path: '/:pathMatch(.*)*',

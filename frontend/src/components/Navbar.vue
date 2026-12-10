@@ -23,15 +23,6 @@
     <!-- Center Navigation Links (when authenticated) -->
     <nav v-if="authStore.isAuthenticated" class="hidden md:flex items-center gap-1.5 bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200 text-sm font-bold">
       <router-link
-        to="/landscape"
-        class="px-3.5 py-2 rounded-xl transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900"
-        active-class="bg-white text-slate-900 shadow-2xs"
-      >
-        <Layers :size="15" />
-        <span>Landscape</span>
-      </router-link>
-
-      <router-link
         to="/projects"
         class="px-3.5 py-2 rounded-xl transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900"
         active-class="bg-white text-slate-900 shadow-2xs"
@@ -128,14 +119,6 @@
       <!-- If Not Logged In -->
       <div v-else class="flex items-center gap-2">
         <router-link
-          to="/landscape"
-          class="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 text-xs font-bold transition-all"
-          active-class="bg-emerald-50 border-emerald-300 text-emerald-800"
-        >
-          <Layers :size="14" />
-          <span>Landscape</span>
-        </router-link>
-        <router-link
           to="/projects"
           class="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 text-xs font-bold transition-all"
         >
@@ -169,7 +152,6 @@ import {
   LogIn,
   LayoutDashboard,
   Grid,
-  Layers,
   Shapes,
   CheckSquare,
   Shield
