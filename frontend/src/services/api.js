@@ -97,7 +97,7 @@ export default {
   getClasses: () => api.get('/annotations/classes'),
   getAnnotationsOverview: (params) => api.get('/annotations/overview', { params }),
   getAllAnnotationsFeatures: (params) => api.get('/annotations/all-features', { params }),
-  getGridAnnotations: (taskGridId) => api.get(`/annotations/grid/${taskGridId}`),
+  getGridAnnotations: (taskGridId, params = {}) => api.get(`/annotations/grid/${taskGridId}`, { params }),
   // Offline round trip (QGIS/ArcGIS): SHP + clipped Sentinel-2 COG per grid, SHP import (preview, then overwrite)
   downloadGridShp: (taskGridId) => api.get(`/annotations/grid/${taskGridId}/export/shp`, { responseType: 'blob', timeout: 120000 }),
   downloadGridRaster: (taskGridId, year) => api.get(`/annotations/grid/${taskGridId}/export/raster`, { params: { year }, responseType: 'blob', timeout: 180000 }),

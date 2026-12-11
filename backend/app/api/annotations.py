@@ -3,7 +3,7 @@ import json
 import os
 import math
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session, aliased, joinedload
@@ -361,18 +361,34 @@ def get_all_annotations_features(
 @router.get("/grid/{task_grid_id}")
 def get_grid_annotations(
     task_grid_id: int,
+    limit: Optional[int] = Query(None, ge=1, le=10000),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Returns GeoJSON FeatureCollection containing all polygons for this task grid.
+    Returns GeoJSON FeatureCollection containing polygons for this task grid.
+    Supports optional `limit` and `offset` pagination to avoid huge single responses.
     """
     task = db.query(TaskGrid).filter(TaskGrid.id == task_grid_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task grid not found")
-        
-    annotations = db.query(Annotation).options(joinedload(Annotation.author)).filter(Annotation.task_grid_id == task_grid_id).all()
-    last_modified = max((a.updated_at for a in annotations if a.updated_at), default=None)
+
+    base_query = db.query(Annotation).filter(Annotation.task_grid_id == task_grid_id)
+    if limit is not None:
+        total_rows = db.query(func.count(Annotation.id)).filter(Annotation.task_grid_id == task_grid_id).scalar() or 0
+        last_modified = db.query(func.max(Annotation.updated_at)).filter(Annotation.task_grid_id == task_grid_id).scalar()
+        annotations = (
+            base_query.options(joinedload(Annotation.author))
+            .order_by(Annotation.id.asc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+    else:
+        annotations = base_query.options(joinedload(Annotation.author)).order_by(Annotation.id.asc()).all()
+        total_rows = len(annotations)
+        last_modified = max((a.updated_at for a in annotations if a.updated_at), default=None)
     
     features = []
     for ann in annotations:
@@ -417,12 +433,20 @@ def get_grid_annotations(
         except Exception:
             continue
         
+    next_offset = offset + len(annotations)
+    has_more = limit is not None and next_offset < total_rows
+
     return {
         "type": "FeatureCollection",
         "task_grid_id": task_grid_id,
         "grid_code": task.grid_code,
         "server_time": _utc_iso(datetime.utcnow()),
         "annotations_updated_at": _utc_iso(last_modified) if last_modified else None,
+        "total_rows": total_rows,
+        "offset": offset,
+        "limit": limit,
+        "next_offset": next_offset,
+        "has_more": has_more,
         "features": features
     }
 

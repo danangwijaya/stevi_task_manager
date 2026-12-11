@@ -57,11 +57,46 @@ export const useAnnotationsStore = defineStore('annotations', {
     async fetchGridAnnotations(taskGridId) {
       this.loading = true
       try {
-        const response = await api.getGridAnnotations(taskGridId)
-        this.currentFeatures = response.data.features || []
+        const CHUNK_SIZE = 1500
+        const MAX_CHUNK_RETRIES = 2
+        let offset = 0
+        let allFeatures = []
+        let firstMeta = null
+
+        while (true) {
+          let response = null
+          for (let attempt = 0; attempt <= MAX_CHUNK_RETRIES; attempt++) {
+            try {
+              response = await api.getGridAnnotations(taskGridId, {
+                limit: CHUNK_SIZE,
+                offset
+              })
+              break
+            } catch (chunkErr) {
+              const status = chunkErr?.response?.status
+              const isRetryable = !status || status >= 500
+              if (!isRetryable || attempt === MAX_CHUNK_RETRIES) {
+                throw chunkErr
+              }
+              await new Promise((r) => setTimeout(r, 400 * (attempt + 1)))
+            }
+          }
+
+          const data = response?.data || {}
+          if (!firstMeta) firstMeta = data
+          const batch = Array.isArray(data.features) ? data.features : []
+          allFeatures = allFeatures.concat(batch)
+
+          if (!data.has_more) break
+          const nextOffset = typeof data.next_offset === 'number' ? data.next_offset : offset + CHUNK_SIZE
+          if (nextOffset <= offset) break
+          offset = nextOffset
+        }
+
+        this.currentFeatures = allFeatures
         baselines.set(taskGridId, buildBaseline(this.currentFeatures))
-        this.syncedAt[taskGridId] = response.data.server_time || null
-        this.annotationsUpdatedAt[taskGridId] = response.data.annotations_updated_at || null
+        this.syncedAt[taskGridId] = firstMeta?.server_time || null
+        this.annotationsUpdatedAt[taskGridId] = firstMeta?.annotations_updated_at || null
         this.dirty = false
         return this.currentFeatures
       } catch (err) {
